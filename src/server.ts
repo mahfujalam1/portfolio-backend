@@ -1,23 +1,22 @@
 /* eslint-disable no-console */
-import mongoose from "mongoose";
 import config from "./app/config";
-import app from "./app";
-import { AuthServices } from "./app/modules/auth/auth.service";
+import app, { connectDB } from "./app";
 
 async function main() {
   try {
-    await mongoose.connect(config.db_url as string);
-    await AuthServices.ensureAdmin().catch((e) =>
-      console.error("[auth] ensureAdmin failed", e)
-    );
-    app.listen(config.port, () => {
-      console.log(`app is listening on port ${config.port}`);
-    });
+    await connectDB();
+    if (!process.env.VERCEL) {
+      app.listen(config.port, () => {
+        console.log(`app is listening on port ${config.port}`);
+      });
+    }
   } catch (err) {
     console.log(err);
   }
 }
 
-main();
+if (!process.env.VERCEL) {
+  main();
+}
 
 export default app;
