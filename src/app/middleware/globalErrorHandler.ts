@@ -9,25 +9,33 @@ const errorMiddleware = (
   res: Response,
   next: NextFunction
 ) => {
-  let statusCode = 500;
+  let statusCode =
+    Number(err.statusCode) >= 400 && Number(err.statusCode) < 600
+      ? Number(err.statusCode)
+      : 500;
   let message = err.message || "Internal Server Error";
   let errorMessages = [{ path: "", message }];
 
-  if (err.name === "ValidationError") {
+  if (err.type === "entity.parse.failed") {
+    statusCode = 400;
+    message = "Invalid JSON body";
+  } else if (err.name === "ValidationError") {
     statusCode = 400;
     message = "Validation Error";
     errorMessages = Object.values(err.errors).map((el: any) => ({
       path: el.path,
       message: el.message,
     }));
+    message = errorMessages.map((e) => e.message).join(", ") || message;
   } else if (err.name === "CastError") {
     statusCode = 400;
-    message = "Cast Error";
-    errorMessages = [{ path: err.path, message: "Invalid ID format" }];
+    message = "Invalid ID format";
+    errorMessages = [{ path: err.path, message }];
   } else if (err.code === 11000) {
     statusCode = 400;
-    message = "Duplicate Entry";
-    errorMessages = [{ path: "", message: err.message }];
+    const field = Object.keys(err.keyValue || {})[0] || "";
+    message = field ? `${field} already exists` : "Duplicate entry";
+    errorMessages = [{ path: field, message }];
   } else if (err instanceof ZodError) {
     statusCode = 400;
     message = "Validation Error";
@@ -37,11 +45,17 @@ const errorMiddleware = (
     }));
   }
 
+  if (statusCode >= 500) {
+    // eslint-disable-next-line no-console
+    console.error(err);
+  }
+
   res.status(statusCode).json({
     success: false,
+    statusCode,
     message,
     errorMessages,
-    stack: err.stack,
+    ...(process.env.NODE_ENV === "development" ? { stack: err.stack } : {}),
   });
 };
 
